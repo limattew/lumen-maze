@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lumen Maze — chart the dark, find the way out</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0e14; color: #eaf6ff; min-height: 100vh;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header {
+    width: 100%; max-width: 1280px; padding: 10px 18px 6px;
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 26px; letter-spacing: 2px; color: #7df3ff; text-shadow: 0 0 14px rgba(43,224,255,.55); }
+  header .sub { color: #9db8d2; font-size: 13px; }
+  header .spacer { flex: 1; }
+  #hudTimer { font-size: 24px; font-variant-numeric: tabular-nums; color: #fff; }
+  #hudTimer small { font-size: 12px; color: #9db8d2; }
+  main { display: flex; gap: 14px; width: 100%; max-width: 1280px; padding: 4px 18px; }
+  #stage { position: relative; flex: 1; min-width: 0; }
+  #game { width: 100%; height: auto; display: block; border: 1px solid rgba(43,224,255,.35); border-radius: 10px; background: #0b0e14; }
+  aside { width: 292px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #101827; border: 1px solid rgba(43,224,255,.22); border-radius: 10px; padding: 10px 12px; }
+  .card h2 { font-size: 12px; letter-spacing: 2px; color: #7df3ff; margin-bottom: 6px; }
+  #minimap { display: block; margin: 0 auto; border-radius: 6px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .stats b { color: #fff; float: right; }
+  .stats span { color: #9db8d2; }
+  #parBarWrap { height: 8px; background: #1a2740; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  #parBar { height: 100%; width: 0%; background: linear-gradient(90deg, #00ff66, #ffb700, #ff4d6d); transition: width .2s linear; }
+  .legend { font-size: 12.5px; line-height: 1.55; color: #c6d9ec; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  .keys { font-size: 12.5px; line-height: 1.6; color: #9db8d2; }
+  kbd { background: #1c2a44; border: 1px solid #35507a; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #eaf6ff; font-family: inherit; font-size: 11.5px; }
+  button {
+    background: #173152; color: #eaf6ff; border: 1px solid rgba(43,224,255,.5);
+    border-radius: 8px; padding: 7px 14px; font-size: 14px; cursor: pointer;
+  }
+  button:hover { background: #1f4370; }
+  button.primary { background: #0d5c46; border-color: #00ff66; font-weight: 700; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #dpad { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; justify-content: center; }
+  #dpad button { padding: 5px 0; font-size: 14px; }
+  footer { width: 100%; max-width: 1280px; padding: 6px 18px 12px; color: #7e97b3; font-size: 12.5px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(5, 8, 16, 0.55); border-radius: 10px; z-index: 5; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .panel {
+    background: rgba(13, 20, 36, 0.96); border: 1px solid rgba(43,224,255,.45); border-radius: 14px;
+    padding: 20px 24px; max-width: 640px; width: 100%; max-height: 100%; overflow: auto;
+    box-shadow: 0 0 42px rgba(43,224,255,.25);
+  }
+  .panel h2 { font-size: 34px; letter-spacing: 3px; color: #7df3ff; text-shadow: 0 0 16px rgba(43,224,255,.6); }
+  .panel .tag { color: #c6d9ec; margin: 4px 0 12px; font-size: 14.5px; line-height: 1.55; }
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .how div { background: #12203a; border-radius: 10px; padding: 9px 11px; font-size: 12.5px; line-height: 1.5; color: #c6d9ec; }
+  .how b { color: #ffb700; display: block; margin-bottom: 2px; font-size: 13px; }
+  #levelGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin: 8px 0 12px; }
+  #levelGrid button { padding: 8px 2px; font-size: 13px; line-height: 1.35; }
+  #levelGrid button small { display: block; color: #9db8d2; font-size: 10.5px; }
+  #levelGrid button .grade { color: #00ff66; font-weight: 700; }
+  .field { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: 13.5px; color: #c6d9ec; }
+  input[type="number"], input[type="text"] {
+    background: #0b1424; color: #eaf6ff; border: 1px solid #35507a; border-radius: 7px;
+    padding: 7px 9px; width: 110px; font-size: 14px;
+  }
+  #selftestBadge { font-size: 12px; color: #00ff66; border: 1px solid rgba(0,255,102,.4); border-radius: 999px; padding: 3px 10px; }
+  #winPanel { max-width: 580px; }
+  #winGrade { font-size: 76px; font-weight: 800; color: #ffb700; text-shadow: 0 0 26px rgba(255,183,0,.65); line-height: 1; }
+  table.score { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+  table.score td { padding: 4.5px 6px; border-bottom: 1px solid rgba(125,243,255,.14); color: #c6d9ec; }
+  table.score td:last-child { text-align: right; color: #fff; font-weight: 600; }
+  .formula { font-size: 12.5px; color: #9db8d2; line-height: 1.6; background: #0d1830; border-radius: 8px; padding: 8px 11px; margin-bottom: 12px; }
+  #bigmap { display: block; margin: 0 auto; }
+  @media (max-width: 900px) {
+    main { flex-direction: column; }
+    aside { width: 100%; }
+    .how { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>LUMEN MAZE</h1>
+  <span class="sub" id="hudLevel">Chart the dark · find the way out</span>
+  <span class="spacer"></span>
+  <span id="hudTimer">00:00.0 <small>par --</small></span>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="game" width="920" height="668"></canvas>
+
+    <div class="overlay" id="titleOverlay">
+      <div class="panel">
+        <h2>LUMEN MAZE</h2>
+        <p class="tag">You are the cartographer of a lightless maze. Your lamp reveals a few
+          steps; everything you walk stays on your chart. Grab the key, open the rose door,
+          and step through the green portal — in as few steps and seconds as you can.</p>
+        <div class="how">
+          <div><b>1 · EXPLORE</b>Move with WASD or arrows. The minimap fills in as you go; the exit is always ringed on your chart.</div>
+          <div><b>2 · UNLOCK</b>Rose doors block the only way through. Their key hides in a dead end on your side. Amber gems reward detours.</div>
+          <div><b>3 · SCORE</b>Your steps race the BFS optimum, your time races par. The formula is printed on the win panel — recompute it.</div>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <b>Choose a chart</b>
+          <span id="selftestBadge">SELFTEST …</span>
+        </div>
+        <div id="levelGrid"></div>
+        <div class="field">
+          <label>Custom seed <input type="number" id="seedInput" value="1337"></label>
+          <button id="seedPlay">Play seed</button>
+          <button id="endlessPlay">Endless charts</button>
+          <label><input type="checkbox" id="lampMode"> Lamp-pressure (oil = par×1.5+30s, overrun −100)</label>
+        </div>
+        <div class="field"><span id="bestLine">Campaign best: —</span></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="winOverlay">
+      <div class="panel" id="winPanel">
+        <div class="row" style="align-items:flex-end;gap:18px">
+          <div id="winGrade">S</div>
+          <div>
+            <h2 style="font-size:24px">CHART COMPLETE</h2>
+            <p class="tag" id="winSub" style="margin:2px 0 0">Level 5 cleared</p>
+          </div>
+        </div>
+        <table class="score">
+          <tr><td>Time vs par</td><td id="winTime">—</td></tr>
+          <tr><td>Steps vs BFS optimum</td><td id="winSteps">—</td></tr>
+          <tr><td>Step efficiency E = opt / steps</td><td id="winE">—</td></tr>
+          <tr><td>Time efficiency T = clamp(par / time, 0, 1.5) / 1.5</td><td id="winT">—</td></tr>
+          <tr><td>Gems (+15 each)</td><td id="winGems">—</td></tr>
+          <tr><td>Level score</td><td id="winScore">—</td></tr>
+          <tr><td>Campaign best total</td><td id="winTotal">—</td></tr>
+        </table>
+        <p class="formula" id="winFormula"></p>
+        <div class="row">
+          <button class="primary" id="nextBtn">Next chart →</button>
+          <button id="replayBtn">Replay</button>
+          <button id="titleBtn">All charts</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="mapOverlay">
+      <div class="panel" style="max-width:720px;text-align:center">
+        <h2 style="font-size:22px">TACTICAL CHART</h2>
+        <p class="tag">Explored ground, your gold trail, and the ringed exit. Tab closes.</p>
+        <canvas id="bigmap" width="600" height="600"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>CHART · <span id="mapPct">0% explored</span></h2>
+      <canvas id="minimap" width="160" height="160"></canvas>
+      <div class="row" style="justify-content:center;margin-top:7px">
+        <button id="mapSizeBtn">Map 160</button>
+        <button id="bigMapBtn">Tactical map (Tab)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>RUN</h2>
+      <div class="stats">
+        <span>Steps <b id="stSteps">0</b></span>
+        <span>Optimum <b id="stOpt">—</b></span>
+        <span>Gems <b id="stGems">0/0</b></span>
+        <span>Keys held <b id="stKeys">0</b></span>
+        <span>Doors <b id="stDoors">0/0</b></span>
+        <span>Echo pulses <b id="stPulse">0</b></span>
+        <span>Seed <b id="stSeed">—</b></span>
+        <span>Algorithm <b id="stAlgo">—</b></span>
+      </div>
+      <div id="parBarWrap"><div id="parBar"></div></div>
+      <div style="font-size:11.5px;color:#9db8d2;margin-top:3px">time against par</div>
+    </div>
+    <div class="card legend">
+      <h2>LEGEND</h2>
+      <span class="dot" style="background:#7df3ff"></span>You &amp; your lamp<br>
+      <span class="dot" style="background:#00ff66"></span>Exit portal (ringed on chart)<br>
+      <span class="dot" style="background:#ffb700"></span>Gem in a dead end · +15<br>
+      <span class="dot" style="background:#ff4d6d"></span>Key &amp; locked door<br>
+      <span class="dot" style="background:#2a5a78"></span>Remembered ground · black = unseen
+    </div>
+    <div class="card keys">
+      <h2>CONTROLS</h2>
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows move · <kbd>Space</kbd> echo pulse<br>
+      <kbd>Tab</kbd> tactical map · <kbd>R</kbd> restart · <kbd>M</kbd> mute<br>
+      Click explored ground to walk there · swipe on touch
+      <div id="dpad" style="margin-top:8px">
+        <span></span><button data-dir="0,-1">▲</button><span></span>
+        <button data-dir="-1,0">◀</button><button data-dir="0,1">▼</button><button data-dir="1,0">▶</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<footer>
+  <span>Seeded mazes: recursive backtracker · Kruskal · Prim, braided for loops</span>
+  <span>Exit = BFS-farthest cell · doors on bridge edges · keys proven reachable</span>
+  <span id="footSeed">Share a maze with #seed=1337&amp;level=5</span>
+</footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
